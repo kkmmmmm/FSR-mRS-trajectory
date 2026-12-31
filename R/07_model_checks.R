@@ -65,7 +65,7 @@ p_all_single <- function(sp, Z, rows) {
 
 model_compare <- function(imp, coh, b = 1, K = 5) {
   cb <- complete(imp, b)
-  cv <- cb[, COVARIATES]; cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
+  cv <- cb[, c(COVARIATES, intersect(names(TREATMENTS), names(cb)))]; if ("evt" %in% names(cv)) cv$evt <- as.numeric(as.character(cv$evt)); cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
   X <- build_X(cv); Yobs <- as.matrix(coh$data[, coh$tp$col]); Y <- as.matrix(cb[, coh$tp$col]); mrs_dc <- coh$data$mrs_dc
   res <- lapply(seq_len(ncol(Yobs)), function(j) {
     prev <- if (j == 1) mrs_dc else Y[, j - 1]
@@ -104,7 +104,8 @@ if (nzchar(Sys.getenv("MRS_CHECK_COHORTS"))) run_keys <- strsplit(Sys.getenv("MR
 for (k in run_keys) {
   coh <- cohorts[[k]]; t0 <- Sys.time()
   message(sprintf("  [%s] rerunning mice (same seed as the main analysis)", coh$name))
-  imp <- impute_mice(coh)
+  reuse <- nzchar(Sys.getenv("MRS_REUSE_MICE"))                                       # "1" = use the saved imputation instead of rerunning mice
+  imp <- if (reuse) readRDS(file.path(WORK_DIR, sprintf("imputations_%s.rds", k)))$mice else impute_mice(coh)
   Ymar <- imputed_Y(imp, coh$tp$col)
   base <- coh$data[, c("mrs_dc", "age", "male")]
   est_mar <- estimate_mi(Ymar, base, coh$tp)

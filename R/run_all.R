@@ -24,12 +24,13 @@ source("R/01_functions.R", encoding = "UTF-8")
 steps <- c("02_data_prep.R",        # Data loading, exclusions, and construction of the 3 onset-period cohorts (G1, G2, G3)
            "03_imputation.R",       # Multiple imputation (MAR) and delta-adjusted pattern-mixture models (~2.5 h)
            "04_estimates.R",        # mRS distribution, survival, and independent survival at each time point; imputation model diagnostics
-           "05_prestroke.R",        # Estimates restricted to prestroke mRS 0–2 (not included in the paper; kept for responses to reviewers)
+           "05_prestroke.R",        # Estimates restricted to prestroke mRS 0–2 (proportions; not in the paper. Years are in Table S8)
            "06_years_lived.R",      # Years alive and years independent over 15 years (primary outcome); expected years of life
            "07_model_checks.R",     # Supplemental Methods values: difference from delta = 0 regeneration, imputation model comparison (~1 h)
            "08_threshold_check.R",  # Probability of threshold order reversal (not reported in the manuscript; for peer review)
+           "12_gcomputation.R",     # Cohort comparisons standardized to the same patient characteristics (5 and 10 y) and 15-year outcomes standardized to G3 (g-computation; Tables S10 and S11, Figure S7)
            "09_paper_items.R",      # Manuscript figures and tables under their manuscript numbers (output/00_paper_figures_tables/)
-           "11_submission_figures.R")  # Submission versions of Figures 1-4 and S1-S6, 600 dpi PNG and PDF (output/03_submission_figures/)
+           "11_submission_figures.R")  # Submission versions of Figures 1-4 and S1-S7, 600 dpi PNG and PDF (output/03_submission_figures/)
 only <- Sys.getenv("MRS_STEPS", "")          # e.g., MRS_STEPS="04,05,06,09" runs only those steps
 if (nzchar(only)) steps <- steps[substr(steps, 1, 2) %in% strsplit(only, ",")[[1]]]
 

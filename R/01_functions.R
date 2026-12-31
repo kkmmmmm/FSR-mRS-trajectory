@@ -232,8 +232,10 @@ build_X <- function(cv) {
   cv$agec <- (cv$age - 75) / 10
   cv$lnihss <- log1p(cv$nihss)
   cv$bmic <- cv$bmi - 22.5
-  model.matrix(~ agec + I(agec^2) + male + pre_mrs + lnihss + toast + ht + dm + dl + af + smk + drk +
+  X <- model.matrix(~ agec + I(agec^2) + male + pre_mrs + lnihss + toast + ht + dm + dl + af + smk + drk +
                  ckd + bmic + prior_stroke + mrs_dc, data = cv)[, -1, drop = FALSE]
+  tr <- intersect(names(TREATMENTS), names(cv))   # acute treatment (only the columns selected by IMPUTE_TREAT are in cv)
+  if (length(tr)) cbind(X, as.matrix(cv[, tr, drop = FALSE])) else X
 }
 
 # Time of death and death indicator (for Kaplan–Meier on observed data; censored at the last observed time point if death is not observed)
@@ -251,20 +253,23 @@ last_alive_index <- function(Yobs) apply(Yobs, 1, function(y) { w <- which(!is.n
 # Inputs for mice (data, methods, predictor matrix, visit sequence, blots)
 mice_setup <- function(coh) {
   tp <- coh$tp$col
-  dat <- coh$data[, c(COVARIATES, tp)]
+  tr <- IMPUTE_TREAT(coh$H); covs <- c(COVARIATES, tr)
+  dat <- coh$data[, c(covs, tp)]
   dat$ckd <- factor(dat$ckd); dat$prior_stroke <- factor(dat$prior_stroke)
+  if ("evt" %in% tr) dat$evt <- factor(dat$evt)
   dat$agec <- (dat$age - 75) / 10; dat$agec2 <- dat$agec^2; dat$lnihss <- log1p(dat$nihss)   # no missing values
   dat$bmic <- dat$bmi - 22.5                                                                   # passively imputed from BMI
   meth <- setNames(rep("", ncol(dat)), names(dat))
   meth[c("ckd", "prior_stroke")] <- "logreg"
+  if ("evt" %in% tr) meth["evt"] <- "logreg"
   meth["bmi"] <- "pmm"
   meth[tp] <- "twopart"
   meth[colSums(is.na(dat)) == 0] <- ""
   if (meth["bmi"] != "") meth["bmic"] <- "~ I(bmi - 22.5)"
   pred <- matrix(0, ncol(dat), ncol(dat), dimnames = list(names(dat), names(dat)))
-  for (v in c("ckd", "bmi", "prior_stroke")) pred[v, setdiff(c(COVARIATES, tp), v)] <- 1   # covariates: all covariates and mRS at all time points
+  for (v in intersect(c("ckd", "bmi", "prior_stroke", "evt"), names(dat))) pred[v, setdiff(c(covs, tp), v)] <- 1   # covariates: all covariates and mRS at all time points
   xcov <- c("agec", "agec2", "male", "pre_mrs", "lnihss", "toast", "ht", "dm", "dl", "af", "smk", "drk",
-            "ckd", "bmic", "prior_stroke", "mrs_dc")                                          # terms of the covariate component in Supplemental Methods S11(a)
+            "ckd", "bmic", "prior_stroke", "mrs_dc", tr)                                          # terms of the covariate component in Supplemental Methods S11(a)
   la <- last_alive_index(as.matrix(coh$data[, tp]))
   blots <- list()
   for (j in seq_along(tp)) {
@@ -273,7 +278,7 @@ mice_setup <- function(coh) {
     blots[[tp[j]]] <- list(prev = prev, no_death = la > j)
   }
   todo <- names(meth)[meth != ""]
-  vis <- c(intersect(c("ckd", "bmi", "bmic", "prior_stroke"), todo), intersect(tp, todo))   # covariates -> mRS (in time order)
+  vis <- c(intersect(c("ckd", "bmi", "bmic", "prior_stroke", "evt"), todo), intersect(tp, todo))   # covariates -> mRS (in time order)
   list(data = dat, method = meth, predictorMatrix = pred, visitSequence = vis, blots = blots)
 }
 
@@ -313,7 +318,8 @@ imputed_Y <- function(imp, tp_col) lapply(seq_len(imp$m), function(b) {
   Y <- as.matrix(complete(imp, b)[, tp_col]); storage.mode(Y) <- "integer"; Y
 })
 imputed_cov <- function(imp) lapply(seq_len(imp$m), function(b) {
-  cb <- complete(imp, b)[, COVARIATES]
+  cb <- complete(imp, b); cb <- cb[, c(COVARIATES, intersect(names(TREATMENTS), names(cb)))]
+  if ("evt" %in% names(cb)) cb$evt <- as.numeric(as.character(cb$evt))
   cb$ckd <- as.numeric(as.character(cb$ckd)); cb$prior_stroke <- as.numeric(as.character(cb$prior_stroke))
   cb
 })
@@ -367,7 +373,7 @@ run_mnar <- function(imp, coh, scen, seed = SEED, n_core = N_CORES) {
   cl <- makeCluster(n_core)
   on.exit(stopCluster(cl))
   clusterEvalQ(cl, suppressPackageStartupMessages(library(MASS)))
-  clusterExport(cl, c(TWOPART_FUNS, "regenerate_mnar_once", "design_Z", "build_X", "last_alive_index"), envir = environment())
+  clusterExport(cl, c(TWOPART_FUNS, "TREATMENTS", "regenerate_mnar_once", "design_Z", "build_X", "last_alive_index"), envir = environment())
   res <- parLapply(cl, seq_along(covs), function(b, covs, Yobs, mrs_dc, scen, seed_b) {
     assign("FIT_LOG", fit_log_new(), envir = globalenv())
     X <- build_X(covs[[b]])
@@ -543,7 +549,7 @@ estimate_mi <- function(Ylist, base, tp, groups = names(GROUPS)) {
 #   Cross-validation folds are assigned deterministically by row order (no random numbers)
 imputation_model_diag <- function(imp, coh, b = 1, K = 5) {
   cb <- complete(imp, b)
-  cv <- cb[, COVARIATES]; cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
+  cv <- cb[, c(COVARIATES, intersect(names(TREATMENTS), names(cb)))]; if ("evt" %in% names(cv)) cv$evt <- as.numeric(as.character(cv$evt)); cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
   X <- build_X(cv); Yobs <- as.matrix(coh$data[, coh$tp$col]); Y <- as.matrix(cb[, coh$tp$col]); mrs_dc <- coh$data$mrs_dc
   p_all <- function(tp, Z, rows) {                           # predicted probabilities of mRS 0–6 (two-stage model)
     pd <- p_death_from(tp, Z, rows); pm <- p_mrs_from(tp, Z, rows)

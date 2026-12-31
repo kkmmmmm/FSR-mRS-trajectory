@@ -47,7 +47,7 @@ VAR_MAP <- c(
   "【診断情報】主病名"       = "dx",         # [Diagnosis] principal diagnosis
   "【診断情報】症状持続時間" = "duration",   # [Diagnosis] symptom duration
   "【入院基本情報】発症日"   = "onset",      # [Admission] onset date
-  "【治療情報】TPA"                     = "tpa",   # [Treatment] intravenous tPA -- acute treatment (patient characteristics only; not in the imputation model)
+  "【治療情報】TPA"                     = "tpa",   # acute treatment (also a predictor in the imputation models; see IMPUTE_TREAT)
   "【治療情報】超急性期血栓回収術の有無" = "evt",   # [Treatment] hyperacute endovascular thrombectomy (yes/no)
   "age"                      = "age",
   "sex(1=man)"               = "male",
@@ -84,5 +84,7 @@ COV_LABELS <- c(
   bmi = "BMI", prior_stroke = "Previous stroke", mrs_dc = "Discharge mRS"
 )
 COVARIATES <- names(COV_LABELS)
-# Acute reperfusion therapy (used only to describe patient characteristics in Table 1; not used in the imputation model or estimation)
+# acute treatment (also a predictor in the imputation models; see IMPUTE_TREAT)
+IMPUTE_TREAT <- function(H) if (H == 15) "tpa" else c("tpa", "evt")
+# acute treatment (also a predictor in the imputation models; see IMPUTE_TREAT)
 TREATMENTS <- c(tpa = "Intravenous thrombolysis (tPA)", evt = "Endovascular thrombectomy")

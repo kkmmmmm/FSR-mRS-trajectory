@@ -21,7 +21,7 @@ thr <- list()
 for (k in names(cohorts)) {
   coh <- cohorts[[k]]
   cb <- mice::complete(readRDS(file.path(WORK_DIR, sprintf("imputations_%s.rds", k)))$mice, 1)
-  cv <- cb[, COVARIATES]; cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
+  cv <- cb[, c(COVARIATES, intersect(names(TREATMENTS), names(cb)))]; if ("evt" %in% names(cv)) cv$evt <- as.numeric(as.character(cv$evt)); cv$ckd <- as.numeric(as.character(cv$ckd)); cv$prior_stroke <- as.numeric(as.character(cv$prior_stroke))
   X <- build_X(cv); Yobs <- as.matrix(coh$data[, coh$tp$col]); Y <- as.matrix(cb[, coh$tp$col]); mrs_dc <- coh$data$mrs_dc
   for (j in seq_len(ncol(Yobs))) {
     prev <- if (j == 1) mrs_dc else Y[, j - 1]

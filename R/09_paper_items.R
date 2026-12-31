@@ -2,17 +2,17 @@
 #  09_paper_items.R  —  Create the manuscript (main text and Supplemental Material) figures and tables,
 #                       under their manuscript numbers, in output/00_paper_figures_tables/
 #
-#   Numbering of the manuscript (2026-10-20 co-author revision; Table S9 added and former Table S9 renumbered S10 in the 2026-10-26 version):
+#   Numbering of the manuscript (2026-12-31 version):
 #   Main text: Table 1 (G1 baseline characteristics), Table 2 (years over 15 years by discharge mRS),
 #              Figure 1 (survival and independent survival over time), Figure 2 (how the 15 years were spent by discharge mRS),
 #              Figure 3 (how the 15 years were spent by age group)
 #              Figure 4 (years by discharge mRS and age group)
-#   Supplemental Material: Tables S2–S10, Figures S1–S5 (Table S1, the list of imputation-model predictors, is written directly in the Supplemental Material)
+#   Supplemental Material: Tables S2–S11, Figures S1–S7 (Figures S5 and S7 are made by 11_submission_figures.R; Table S1, the list of imputation-model predictors, is written directly in the Supplemental Material)
 #     Table S4 = mRS distribution and survival / independent survival (all time points), Table S5 = years by age group, Table S6 = by sex,
-#     Table S7 = by missing-data handling, Table S8 = characteristics of the 3 cohorts,
-#     Table S9 = differences between G2/G3 and G1 at 5 and 10 years, Table S10 = standardization to the G3 age-sex composition.
+#     Table S7 = by missing-data handling, Table S8 = prestroke mRS 0–2, Table S9 = characteristics of the 3 cohorts,
+#     Table S10 = differences between G2/G3 and G1 at 5 and 10 years (unadjusted and g-computation), Table S11 = standardization to the G3 patient characteristics (g-computation).
 #     Figure S2 = mRS distribution, Figure S3 = comparison with the general population (tables of relative survival and years alive below),
-#     Figure S4 = discharge mRS × age group, Figure S5 = comparison of the 3 cohorts
+#     Figure S4 = discharge mRS × age group, Figure S6 = comparison of the 3 cohorts
 #   Zenodo: Tables Z1–Z5 (moved from the Supplement on 2026-10-15; in the 2026-10-20 revision the contents of Z1–Z4 returned to the Supplement as Tables S4–S7)
 #   - The object names below (s4 to s11) and the keys in paper_values.json ("Table S4", etc.) keep the numbers used before the move.
 #     The correspondence with the manuscript numbers is given by PAPER_NO.
@@ -70,7 +70,7 @@ t1 <- data.frame(Characteristic = c("Patients, n", "Age, y", paste0("  ", AGE_EN
 t1_miss <- sapply(c(ckd = "ckd", prior_stroke = "prior_stroke", bmi = "bmi", tpa = "tpa", evt = "evt"), function(v) sum(is.na(d[[v]])))
 
 # ---- Table 2: years over 15 years and 15-year outcomes by discharge mRS, applied to the recent (G3) case mix ------------------------
-rec <- yrs$recent %>% filter(strata == "Age × sex (8 strata)")
+rec <- readRDS(file.path(WORK_DIR, "gcomputation.rds"))$recent
 rec_cell <- function(g, v) { x <- rec[rec$group == ykey(g) & rec$value == v, ]; if (!nrow(x)) "–" else sprintf("%s [%s–%s]", f1(x$est), f1(x$range_min), f1(x$range_max)) }
 t2 <- do.call(rbind, lapply(G9, function(g) { y <- yrs$by_dc[yrs$by_dc$group == ykey(g), ]
   data.frame(`Discharge mRS` = glab(g), n = big(y$n),
@@ -245,17 +245,23 @@ nS7 <- do.call(rbind, lapply(list(c("Survival probability, %", "Alive"), c("Prop
       if (prop) fmt_pct(pick(dm, g, m[2], H15)$est) else f1(ysc[ysc$method == dm & ysc$group == ykey(g), paste0(m[2], "_est")])), sprintf("δ = %s", sub("-", "−", sprintf("%+.1f", DELTAS_MNAR))))),
       `Complete-case analysis` = if (prop) cell(pick("CC", g, m[2], H15)) else yci(yc[[paste0(m[2], "_est")]], yc[[paste0(m[2], "_lcl")]], yc[[paste0(m[2], "_ucl")]]),
       `KM estimation` = if (m[2] == "Alive") cell(pick("KM_obs", g, "Alive", H15)) else "–", check.names = FALSE) }))))
-# Table S8: characteristics of the 3 cohorts (same as former Table S10)
-nS8 <- s10
-# Table S9: differences between G2 or G3 and G1 (5 years: G2 − G1, G3 − G1; 10 years: G2 − G1) for all patients and discharge mRS 0–2 / 3–5 (subset of former Table S11 = Zenodo Table Z5)
-nS9 <- s11 %>% filter(`Discharge mRS` %in% c("All patients", "0–2", "3–5")) %>%
-  mutate(Outcome = ifelse(Outcome == "Survival", "Survival probability", "Proportion alive and independent"),
-         `Discharge mRS` = ifelse(`Discharge mRS` == "All patients", "All patients", sprintf("mRS %s at discharge", `Discharge mRS`))) %>%
-  rename(Group = `Discharge mRS`, `5 years: G2 − G1` = `G2 − G1, 5 y`, `5 years: G3 − G1` = `G3 − G1, 5 y`, `10 years: G2 − G1` = `G2 − G1, 10 y`)
-# Table S10 (Table S9 before the 2026-10-26 version): G1 standardized to the G3 age-sex composition (8 strata): 15-year proportions and years over 15 years (point estimate [range including δ = −1 to +1])
-nS10 <- do.call(rbind, lapply(list(c("Survival probabilities", "p15_alive", "alive"), c("Proportions alive and independent", "p15_indep", "indep")), function(m)
+# Table S9: characteristics of the 3 cohorts (same as former Table S10)
+nS9 <- s10
+# Table S10: differences between G2 or G3 and G1 at 5 and 10 years, unadjusted and standardized to the characteristics of G2 or G3 (g-computation; 12_gcomputation.R)
+gcp <- readRDS(file.path(WORK_DIR, "gcomputation.rds"))
+sgn <- function(x) minus(sprintf("%+.1f", x)); nz <- function(x) sub("^-(0\\.0)$", "\\1", sprintf("%.1f", x)); dci <- function(e, l, u) sprintf("%s (%s to %s)", sgn(e), minus(nz(l)), minus(nz(u)))
+gm <- gcp$diff %>% filter(model == "main")
+chk10 <- merge(gm, cdiff %>% mutate(group = ifelse(group == "All", "All patients", group), pair = sub("−", "-", comparison)), by = c("pair", "group", "outcome"))
+stopifnot(nrow(chk10) == nrow(gm), max(abs(chk10$crude - 100 * chk10$diff)) < 1e-6)                    # the unadjusted differences agree with cdiff above
+nS10 <- gm %>% transmute(Outcome = ifelse(outcome == "Alive", "Survival probability", "Proportion alive and independent"),
+  Comparison = c("G2 - G1, 5 y" = "G2 vs G1 at 5 years", "G3 - G1, 5 y" = "G3 vs G1 at 5 years", "G2 - G1, 10 y" = "G2 vs G1 at 10 years")[pair],
+  Group = c("All patients" = "All patients", "Discharge mRS 0-2" = "mRS 0–2 at discharge", "Discharge mRS 3-5" = "mRS 3–5 at discharge")[group],
+  `G1, %` = f1(G1), `G1 standardized, %` = f1(G1_std), `G2 or G3, %` = f1(Gc), `Unadjusted difference` = dci(crude, crude_lcl, crude_ucl), `Adjusted difference` = dci(adj, adj_lcl, adj_ucl))
+# Table S11: G1 standardized to the patient characteristics of G3 (including t-PA): 15-year proportions and years over 15 years (point estimate [range including δ = −1 to +1])
+gr_cell <- function(g, v) { z <- gcp$recent[gcp$recent$group == ykey(g) & gcp$recent$value == v, ]; sprintf("%s [%s–%s]", f1(z$est), f1(z$range_min), f1(z$range_max)) }
+nS11 <- do.call(rbind, lapply(list(c("Survival probabilities", "p15_alive", "alive"), c("Proportions alive and independent", "p15_indep", "indep")), function(m)
   data.frame(Outcome = m[1], Group = c("All patients", "Discharge mRS 0–2", "Discharge mRS 3–5"), n = big(sapply(G3S, function(g) pick("MAR", g, "Alive", 1)$n)),
-             `Proportion at 15 years [range], %` = sapply(G3S, function(g) rec_cell(g, m[2])), `Time over 15 years [range], years` = sapply(G3S, function(g) rec_cell(g, m[3])), check.names = FALSE)))
+             `Proportion at 15 years [range], %` = sapply(G3S, function(g) gr_cell(g, m[2])), `Time over 15 years [range], years` = sapply(G3S, function(g) gr_cell(g, m[3])), check.names = FALSE)))
 
 # =================================================================================================
 #  Figures
@@ -380,14 +386,14 @@ pS3 <- ggplot(dS3, aes(time, est, colour = lev)) + geom_line(linewidth = 0.55) +
   theme_mrs() + theme(strip.placement = "outside", strip.text.y.left = element_text(angle = 90, hjust = 0.5), panel.grid.major.y = element_line(colour = GRID, linewidth = 0.3))
 save_fig(pS3, fig("FigureS4_by_discharge_mRS_and_age_group"), FIG_W, 8.8)
 
-# ---- Figure S5 (former Figure S4): survival (A) and independent survival (B) by discharge mRS 0–5 in the 3 cohorts (line type = cohort)
+# ---- Figure S6 (former Figure S4): survival (A) and independent survival (B) by discharge mRS 0–5 in the 3 cohorts (line type = cohort)
 el <- est_all %>% filter(method == "MAR", group %in% G6, outcome %in% c("Alive", "mRS 0-2")) %>% mutate(G = factor(G_OF[as.character(H)], levels = c("G1", "G2", "G3")))
 pan <- function(o, yl, tag, sx) ggplot(el %>% filter(outcome == o), aes(time, est, colour = group, linetype = G)) + geom_line(linewidth = 0.5) +
   scale_colour_manual(values = DM_COLS, name = NULL) + scale_linetype_manual(values = c(G1 = "solid", G2 = "22", G3 = "12"), name = NULL) + scale_x_continuous(breaks = seq(0, 15, 3)) +
   scale_y_continuous(labels = function(x) 100 * x, limits = c(0, 1), breaks = seq(0, 1, 0.2), expand = c(0, 0.02)) +
   labs(x = if (sx) "Years after stroke onset" else NULL, y = yl, tag = tag) + guides(colour = guide_legend(nrow = 2)) + theme_mrs() + theme(panel.grid.major.y = element_line(colour = GRID, linewidth = 0.3))
 save_fig((pan("Alive", "Alive (%)", "A", FALSE) / pan("mRS 0-2", "Alive with mRS 0–2 (%)", "B", TRUE)) + patchwork::plot_layout(guides = "collect") & theme(legend.position = "top"),
-         fig("FigureS5_three_cohorts_by_discharge_mRS"), FIG_W, 6.8)
+         fig("FigureS6_three_cohorts_by_discharge_mRS"), FIG_W, 6.8)
 
 # =================================================================================================
 #  Source data for the figures (co-author request 2026-10-20: export the plotted data of every figure so the figures can be redrawn freely)
@@ -431,7 +437,7 @@ fig_src <- tryCatch({
                              survival_ucl_pct = 100 * lt$ucl_raw, expected_survival_pct = 100 * lt$expected, relative_survival_pct = lt$rel_raw),  # not rounded
     "Figure S3 (table)" = data.frame(group = as.character(exs$glab), mean_survival_time_this_study = yr3(exs$alive_years), mean_survival_time_general_population = yr3(exs$expected_years)),
     "Figure S4" = cbind(discharge_mRS = sub("Discharge mRS ", "", s4d$dc), age_group = unname(AGE_EN[s4d$age]), props(s4d)),
-    "Figure S5" = cbind(cohort = as.character(s5d$G), discharge_mRS = sub("Discharge mRS ", "", s5d$group), props(s5d)))
+    "Figure S6" = cbind(cohort = as.character(s5d$G), discharge_mRS = sub("Discharge mRS ", "", s5d$group), props(s5d)))
   readme <- data.frame(Sheet = c(names(S), "(All figure sheets)"),
     Contents = c("Figure 1: survival (A) and proportion alive and independent (mRS 0–2; B) at each assessment by discharge mRS in G1. The figure connects estimate_pct with lines.",
                  "Figure 2: mean years during the 15 years after onset by discharge mRS in G1 (time lived independently, time lived requiring assistance, time after death = 15 − survival time). The number to the right of each bar is the survival time.",
@@ -442,14 +448,14 @@ fig_src <- tryCatch({
                  "Figure S3: survival in G1 (multiple imputation, 95% CI), expected survival of the general population matched for sex, age, and calendar year (Ederer I method), and relative survival = survival / expected survival. The figure draws these values as step functions.",
                  "Table below Figure S3: mean survival time over 15 years (estimate of this study and value of the general population matched for sex, age, and calendar year; years).",
                  "Figure S4: survival and proportion alive and independent by discharge mRS (rows) × age group at onset (colors) in G1.",
-                 "Figure S5: survival (A) and proportion alive and independent (B) by discharge mRS in G1 (up to 15 years), G2 (up to 10 years), and G3 (up to 5 years).",
+                 "Figure S6: survival (A) and proportion alive and independent (B) by discharge mRS in G1 (up to 15 years), G2 (up to 10 years), and G3 (up to 5 years).",
                  "Proportions are in % and years in years, all unrounded (values in the manuscript and figures are these values rounded; 95% CIs pooled on the logit scale with Rubin's rules). time_years = 0 is discharge. Aggregates only; no individual-level data. The CSV of each figure has the same name as the figure image + _data.csv."))
   fig_sheets <- S; fig_readme <- readme   # figure data (combined with the tables into one workbook under "Save" below)
   # Each CSV has the same name as the figure image + _data (e.g., Figure1_…png ↔ Figure1_…_data.csv) in the same folder, so the correspondence is clear from the number
   FIG_FILE <- c("Figure 1" = "Figure1_survival_and_independent_survival_by_discharge_mRS", "Figure 2" = "Figure2_years_by_discharge_mRS",
                 "Figure 3" = "Figure3_years_by_age_group", "Figure 4" = "Figure4_years_by_discharge_mRS_and_age_group", "Figure S1" = "FigureS1_flowchart", "Figure S2" = "FigureS2_mRS_distribution_by_discharge_mRS",
                 "Figure S3" = "FigureS3_survival_vs_general_population", "Figure S3 (table)" = "FigureS3_survival_vs_general_population_table",
-                "Figure S4" = "FigureS4_by_discharge_mRS_and_age_group", "Figure S5" = "FigureS5_three_cohorts_by_discharge_mRS")
+                "Figure S4" = "FigureS4_by_discharge_mRS_and_age_group", "Figure S6" = "FigureS6_three_cohorts_by_discharge_mRS")
   stopifnot(all(names(S) %in% names(FIG_FILE)))
   for (nm in names(S)) write_csv_bom(S[[nm]], file.path(pd, paste0(FIG_FILE[[nm]], "_data.csv")))
   TRUE
@@ -463,7 +469,7 @@ yv <- function(g, v, tab = yrs$by_dc) f1(tab[tab$group == g, paste0(v, "_est")])
 yav <- function(g, a, v) f1(yrs$by_age[yrs$by_age$group == g & yrs$by_age$age == a, paste0(v, "_est")])
 ysv <- function(g, s, type, v) { x <- ys[ys$group == g & ys$sex == s & ys$type == type, ]; c(est = minus(f1(x[[paste0(v, "_est")]])), ci = minus(sprintf("%s to %s", f1(x[[paste0(v, "_lcl")]]), f1(x[[paste0(v, "_ucl")]])))) }
 lost <- !complete.cases(Yobs); ex <- yrs$expected; exv <- function(g, v) f1(ex[ex$group == g, v])
-r16 <- yrs$recent %>% filter(grepl("16 strata", strata)); r8 <- function(g, v, w = "est") f1(rec[rec$group == g & rec$value == v, w])
+r8 <- function(g, v, w = "est") f1(rec[rec$group == g & rec$value == v, w])
 cd <- cdiff %>% filter(group == "All"); stp <- yrs$by_dc_step
 V <- list(
   n_registered = big(co$flow$n[1]), n_inhosp = big(co$flow$n[2]), n_total = big(co$flow$n[4]),
@@ -496,8 +502,6 @@ V <- list(
   yrs_step_maxdiff = sprintf("%.2f", max(abs(as.matrix(stp[, paste0(VARS, "_est")]) - as.matrix(yrs$by_dc[, paste0(VARS, "_est")])))),
   cohort_diff_all_range = sprintf("%s to %s", minus(sprintf("%.1f", 100 * min(cd$diff))), minus(sprintf("%.1f", 100 * max(cd$diff)))),
   G2_dc35_surv10_diff = minus(sprintf("%.1f", 100 * cdiff$diff[cdiff$group == "Discharge mRS 3-5" & cdiff$outcome == "Alive" & cdiff$comparison == "G2 − G1, 10 y"])),
-  recent16 = sprintf("years independent %s [%s–%s]; independent at 15 y %s%% [%s–%s]", f1(r16$est[r16$value == "indep"]), f1(r16$range_min[r16$value == "indep"]), f1(r16$range_max[r16$value == "indep"]),
-                     f1(r16$est[r16$value == "p15_indep"]), f1(r16$range_min[r16$value == "p15_indep"]), f1(r16$range_max[r16$value == "p15_indep"])),
   recent_alive_years = r8("All patients", "alive"), recent_dep_years = r8("All patients", "dep"),
   G3_age75_pct = p1f(mean(chs[[3]]$data$age >= 75)), G1_age75_pct = p1f(mean(d$age >= 75)), G3_dc35_pct = p1f(mean(chs[[3]]$data$mrs_dc >= 3)),
   pre02_n = big(sum(d$pre_mrs <= 2)), pre35_dc02_n = big(sum(d$pre_mrs >= 3 & d$mrs_dc <= 2)),
@@ -532,7 +536,6 @@ for (o in c("Alive", "mRS 0-2")) { x <- pick("MAR", "All", o, 15); V[[paste0(ife
 for (v in names(t1_miss)) V[[paste0("miss_G1_", v)]] <- as.character(t1_miss[[v]])
 for (v in names(miss3)) V[[paste0("miss3_", v)]] <- miss3[[v]]
 V$step_all_alive <- f1(stp$alive_est[1]); V$step_all_indep <- f1(stp$indep_est[1]); V$step_all_dep <- f1(stp$dep_est[1])
-V$recent16_indep_est <- f1(r16$est[r16$value == "indep"]); V$recent16_p15_indep_est <- f1(r16$est[r16$value == "p15_indep"])
 V$n_cc_all <- big(n_cc[[1]]); V$n_cc_dc02 <- big(n_cc[[2]]); V$n_cc_dc35 <- big(n_cc[[3]])
 sv_all <- sapply(5:15, function(t) 100 * e("All", "mRS 0-2", t) / e("All", "Alive", t)); V$surv_indep_range_5to15 <- sprintf("%.1f–%.1f", min(sv_all), max(sv_all))   # proportion independent among survivors (every year from 5 to 15 y)
 V$i_all_5_ci <- cell(pick("MAR", "All", "mRS 0-2", 5))
@@ -555,22 +558,22 @@ txt_check <- tryCatch({
                                       "Discharge mRS 3, proportion alive and independent: 39% at 3 months", "Discharge mRS 5, proportion alive and independent: 2% or less at every time point",
                                       "Mean survival time shorter than in the general population by 1.8 years (all patients), 0.7 years (mRS 0–2), and 3.3 years (mRS 3–5)",
                                       "Proportion independent among survivors: 64–71% from 5 to 15 years", "Proportion alive and independent, all patients: 46% at 5 years → 24% at 15 years",
-                                      "δ = +1.0: proportion alive and independent at 15 years 20.0% vs 24.1% (4.1 percentage points lower)", "δ = +1.0: time lived independently 5.88 vs 6.15 years (0.3 years shorter)",
+                                      "δ = +1.0: proportion alive and independent at 15 years 20.0% vs 24.0% (4.0 percentage points lower)", "δ = +1.0: time lived independently 5.88 vs 6.15 years (0.3 years shorter)",
                                       "Discharge mRS 1, age 65–74 years: time lived independently 9.7 years",
                                       "Missing covariates: chronic kidney disease (9.2% in G1)", "Step function: alive 9.6, independent 6.3, requiring assistance 3.3 years", "Difference between the trapezoidal rule and the step function within 0.38 years",
-                                      "Standardization with 16 strata: time lived independently 5.4 years, proportion alive and independent at 15 years 20.3%", "Difference from the primary analysis when regenerated with δ = 0: at most 0.09 percentage points"),
+                                      "Standardization to the patient characteristics of G3 (g-computation): time lived independently 5.8 years, proportion alive and independent at 15 years 22%", "Difference from the primary analysis when regenerated with δ = 0: at most 0.16 percentage points"),
     Value = c(paste(p1(died), collapse = " / "), paste(p1(assist), collapse = " / "), p1(E("MAR", "Discharge mRS 3", "mRS 0-2", 0.25)),
               p1(max(e15$est[e15$group == "Discharge mRS 5" & e15$outcome == "mRS 0-2" & e15$time > 0]) * 100),
               paste(sapply(c("All patients", "Discharge mRS 0-2", "Discharge mRS 3-5"), function(g) p1(-ex(g, "difference"))), collapse = " / "),
               V$surv_indep_range_5to15, sprintf("%.2f→%.2f", E("MAR", "All", "mRS 0-2", 5), m0i),
               sprintf("%.2f vs %.2f (difference %.2f)", d1i, m0i, m0i - d1i), sprintf("%.3f vs %.3f (difference %.3f)", y1, y0, y0 - y1),
               f1(yrs$by_age$indep_est[yrs$by_age$group == "Discharge mRS 1" & yrs$by_age$age == AGE_LABELS[2]]),
-              V$ckd_miss_pct, V$step_all, V$yrs_step_maxdiff, sprintf("%s years, %s%%", V$recent16_indep_est, V$recent16_p15_indep_est), sprintf("%.3f", d5m)),
+              V$ckd_miss_pct, V$step_all, V$yrs_step_maxdiff, sprintf("%s years, %s%%", V$recent_all_indep_est, V$recent_all_p15_indep_est), sprintf("%.3f", d5m)),
     Source = c("Table S4: 100 − (survival at 15 years)", "Table S4: survival at 15 years − proportion alive and independent at 15 years", "Table S4 (discharge mRS 3, 3 months)", "Table S4 (discharge mRS 5, maximum proportion alive and independent across time points)",
                "Table below Figure S3: this study − general population", "Table S4: proportion alive and independent / survival in each year (minimum to maximum, 5 to 15 years)", "Table S4 (all patients, 5 and 15 years)",
                "Table S7 δ = +1.0 and Table S4 at 15 years (all patients)", "Table S7 δ = +1.0 and Table 2 (all patients; unrounded values)", "Table S5 (discharge mRS 1, 65–74 years)",
                "Missing chronic kidney disease in G1: 267/2,890 (Table S1)", "output/01_years_over_15y (sheet 'Step function (sensitivity)')", "Same (maximum difference across all discharge mRS groups and the 3 measures)",
-               "output/01_years_over_15y (sheet 'Recent case mix', 16 strata)",
+               "work/gcomputation.rds (Table S11)",
                "output/90_diagnostics/TableD5 (all patients, discharge mRS 0–2 and 3–5 in the 3 cohorts; survival and proportion alive and independent; all time points)"),
     check.names = FALSE)
 }, error = function(e) { warning("Failed to create the list of values cited in the text: ", conditionMessage(e)); NULL })
@@ -580,18 +583,21 @@ txt_check <- tryCatch({
 # =================================================================================================
 tables <- list("Table 1" = t1, "Table 2" = t2, "Table S2" = s2, "Table S3" = s3, "Table S4" = s4, "Table S5" = s5, "Table S6A" = s6a, "Table S6B" = s6b,
                "Table S7" = s7, "Table S8A" = s8a, "Table S8B" = s8b, "Table S9" = s9, "Table S10" = s10, "Table S11" = s11)
-# xlsx sheet names use the manuscript numbers (2026-10-20 revision; the former Table S8 on prestroke mRS 0–2 was dropped from the manuscript and is kept as "Prestroke (not in paper)")
+# xlsx sheet names use the manuscript numbers (2026-12-31 version)
+# Table S8: years over 15 years in patients with prestroke mRS 0–2 (by_prestroke from 06)
+yp02 <- yrs$by_prestroke %>% filter(prestroke == "Prestroke mRS 0-2")
+nS8 <- ytab(yp02, data.frame(`Discharge mRS` = glab(yp02$group), check.names = FALSE))
 paper_tables <- list("Table 1" = t1, "Table 2" = n2, "Table S2" = s2, "Table S3" = s3, "Table S4" = nS4, "Table S5" = nS5, "Table S6" = nS6,
-                     "Table S7" = nS7, "Table S8" = nS8, "Table S9" = nS9, "Table S10" = nS10, "Prestroke A (not in paper)" = s8a, "Prestroke B (not in paper)" = s8b)
+                     "Table S7" = nS7, "Table S8" = nS8, "Table S9" = nS9, "Table S10" = nS10, "Table S11" = nS11, "Prestroke A (not in paper)" = s8a)
 tab_csv <- function(nm) if (startsWith(nm, "Prestroke")) paste0("Prestroke", substr(nm, 11, 11), "_notInPaper_data.csv") else paste0(gsub(" ", "", nm), "_data.csv")   # e.g., Table S4 → TableS4_data.csv
 for (nm in names(paper_tables)) write_csv_bom(paper_tables[[nm]], file.path(pd, tab_csv(nm)))   # one CSV per table
 # Workbook for the co-authors (2026-10-20): in manuscript order, the tables (same as in the manuscript), the source data of the figures, and the values cited in the text, in one file
 if (isTRUE(fig_src)) {
-  tabs <- paper_tables[c("Table 1", "Table 2", paste0("Table S", 2:10))]
+  tabs <- paper_tables[c("Table 1", "Table 2", paste0("Table S", 2:11))]
   guide <- data.frame(Sheet = c(names(tabs), names(fig_sheets), "Text values check"),
     Contents = c("Table 1: G1 baseline characteristics (same as Table 1 in the manuscript)", "Table 2: years over 15 years by discharge mRS (same as Table 2 in the manuscript)", "Table S2: observation status of mRS at each assessment", "Table S3: characteristics of complete cases and patients lost to follow-up",
                  "Table S4: mRS 0–6 distribution and survival / proportion alive and independent (all assessments)", "Table S5: years over 15 years by discharge mRS and age group", "Table S6: years over 15 years by sex (unadjusted and age-standardized)",
-                 "Table S7: estimates by missing-data handling (δ sensitivity analysis, complete-case analysis, KM estimation)", "Table S8: characteristics of G1, G2, and G3", "Table S9: differences between G2 or G3 and G1 at 5 and 10 years (percentage points, 95% CI)", "Table S10: G1 estimates standardized to the age-sex composition of G3",
+                 "Table S7: estimates by missing-data handling (δ sensitivity analysis, complete-case analysis, KM estimation)", "Table S8: years over 15 years in patients with prestroke mRS 0–2 (sensitivity analysis)", "Table S9: characteristics of G1, G2, and G3", "Table S10: differences between G2 or G3 and G1 at 5 and 10 years (unadjusted and standardized by g-computation; percentage points, 95% CI)", "Table S11: G1 estimates standardized to the patient characteristics of G3 (g-computation)",
                  fig_readme$Contents[seq_along(fig_sheets)], "Values in the main text and Supplement that are not shown directly in a table, with their sources (which table or figure they were derived from)"))
   guide <- rbind(guide, data.frame(Sheet = c("(Table S1)", "(All sheets)"), Contents = c("Table S1 (imputation-model predictors) is not a numerical result and appears only in the Supplemental Material.",
     "Table sheets have the same values and order as the tables in the manuscript. Figure sheets contain the values used to draw each figure. Proportions are %, years are mean years during the 15 years after onset. Aggregates only; no individual-level data. Created by R/09_paper_items.R (reproduce with Rscript R/run_all.R).")))
@@ -600,15 +606,15 @@ if (isTRUE(fig_src)) {
 write_xlsx_sheets(c(paper_tables, list("Text values" = txt_tab)), file.path(pd, "Tables_main_and_supplement.xlsx"),
                   notes = c("Manuscript tables (sheet name = table number) and values cited in the text (Text values). Created by 09_paper_items.R from the estimates in work/. Proportions are % (95% CI); years are mean years during the 15 years after stroke onset (95% CI).",
                             "Table 1: G1 baseline characteristics (values are n (%) or median (interquartile range); denominators are non-missing patients for each variable). Table 2: years (06_years_lived.R), 15-year proportions (04_estimates.R), applied to the recent (G3) case mix (point estimate [range over δ = −1 to +1]).",
-                            "In Table S4, mRS 0–6 are means across imputations; survival and the proportion alive and independent are pooled on the logit scale (95% CI). δ columns in Table S7 are point estimates. Table S9 gives differences G2/G3 − G1 (percentage points, 95% CI). Table S10 gives point estimates [range over the primary analysis and δ = −1 to +1]. Table S1 (imputation-model predictors) is written directly in the Supplemental Material.",
-                            "Prestroke A/B (sensitivity analysis in patients with prestroke mRS 0–2) are not in the 2026-10-20 revision of the manuscript (kept for the peer-review response). Zenodo Tables Z1–Z5 (2026-10-15 version) correspond to the former Tables S4, S5, S6, S7, and S11 (all tables, under their former numbers, are in paper_values.json).",
+                            "In Table S4, mRS 0–6 are means across imputations; survival and the proportion alive and independent are pooled on the logit scale (95% CI). δ columns in Table S7 are point estimates. Table S10 gives differences G2/G3 − G1 (percentage points, 95% CI). Table S11 gives point estimates [range over the primary analysis and δ = −1 to +1]. Table S1 (imputation-model predictors) is written directly in the Supplemental Material.",
+                            "Table S8 gives years for the sensitivity analysis in patients with prestroke mRS 0–2; Prestroke A (proportions) is not in the manuscript (kept for the peer-review response). Zenodo Tables Z1–Z5 (2026-10-15 version) correspond to the former Tables S4, S5, S6, S7, and S11 (all tables, under their former numbers, are in paper_values.json).",
                             "– = not calculated or outside the observation period."))
 jsonlite::write_json(list(values = V, tables = lapply(tables, function(x) list(columns = names(x), rows = unname(lapply(seq_len(nrow(x)), function(i) unname(as.character(unlist(x[i, ]))))))),
                           t1_missing = as.list(t1_miss), s10_missing = as.list(miss3)),
                      file.path(pd, "paper_values.json"), auto_unbox = TRUE, pretty = TRUE)
-writeLines(c("Index of manuscript figures/tables and output files (created by 09_paper_items.R; numbering of the 2026-10-26 version: Table S9 = cohort differences, Table S10 = standardization)", "",
-             "Tables 1, 2, S2–S10; values cited in text : Tables_main_and_supplement.xlsx (sheet name = table number; values cited in text = Text values; for checking against the manuscript docx)",
-             "Table S1 (imputation-model predictors)    : written directly in the Supplemental Material (missing counts as in the Table S8 footnote)",
+writeLines(c("Index of manuscript figures/tables and output files (created by 09_paper_items.R; numbering of the 2026-12-31 version: Table S8 = prestroke mRS 0–2, Table S9 = characteristics of the 3 cohorts, Table S10 = cohort differences, Table S11 = standardization)", "",
+             "Tables 1, 2, S2–S11; values cited in text : Tables_main_and_supplement.xlsx (sheet name = table number; values cited in text = Text values; for checking against the manuscript docx)",
+             "Table S1 (imputation-model predictors)    : written directly in the Supplemental Material (missing counts as in the Table S9 footnote)",
              "Figure 1  Survival and independent survival over time  : Figure1_survival_and_independent_survival_by_discharge_mRS.png / .pdf",
              "Figure 2  15 years by discharge mRS                    : Figure2_years_by_discharge_mRS.png / .pdf",
              "Figure 3  15 years by age group                        : Figure3_years_by_age_group.png / .pdf",
@@ -617,8 +623,8 @@ writeLines(c("Index of manuscript figures/tables and output files (created by 09
              "Figure S2 mRS distribution at each assessment          : FigureS2_mRS_distribution_by_discharge_mRS.png / .pdf",
              "Figure S3 Comparison with general-population expected survival : FigureS3_survival_vs_general_population.png / .pdf (relative survival and mean years alive over 15 years below)",
              "Figure S4 Trajectories by discharge mRS × age group    : FigureS4_by_discharge_mRS_and_age_group.png / .pdf",
-             "Figure S5 Comparison of the 3 cohorts                  : FigureS5_three_cohorts_by_discharge_mRS.png / .pdf",
-             "Workbook for the co-authors                            : Source_data_for_figures_and_tables.xlsx (sheets = Table 1, Table 2, Tables S2–S10, Figures 1–S5, Text values check; the README sheet describes each sheet)",
+             "Figure S6 Comparison of the 3 cohorts                  : FigureS6_three_cohorts_by_discharge_mRS.png / .pdf",
+             "Workbook for the co-authors                            : Source_data_for_figures_and_tables.xlsx (sheets = Table 1, Table 2, Tables S2–S11, Figures 1–S6, Text values check; the README sheet describes each sheet)",
              "Source data for the figures (CSV)                      : same name as each figure + _data.csv (e.g., Figure1_…png ↔ Figure1_…_data.csv)",
              "Table values                                           : Tables_main_and_supplement.xlsx (sheet = table number). One CSV per table: Table1_data.csv, TableS4_data.csv, etc.", "",
              "Estimates at each time point, all cohorts and methods  : ../estimates_all_cohorts_all_methods_long.csv (04_estimates.R)",

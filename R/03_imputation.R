@@ -14,13 +14,15 @@
 #        linear predictors of (1) and (2) for patients with missing data, and missing values are regenerated in time order (δ = DELTAS_MNAR).
 #        After death, 6; missing cells with survival observed at a later time point are not set to death.
 #        The same random-number stream is used for every scenario.
+#  Acute treatment (IMPUTE_TREAT in 00_config.R): t-PA is a predictor in all cohorts and thrombectomy in G2 and G3 (missing values imputed by logreg);
+#        thrombectomy is not used in G1, in which only 2 patients received it.
 #  Output: work/imputations_<cohort>.rds (individual level; do not share), output/90_diagnostics/<cohort>/Figure D1 (convergence trace)
 #-----------------------------------------------------------------------------------
 
 co <- readRDS(file.path(WORK_DIR, "cohorts.rds"))
 cohorts <- co$cohorts
 
-for (k in names(cohorts)) {
+for (k in strsplit(Sys.getenv("MRS_IMP_COHORTS", paste(names(cohorts), collapse = ",")), ",")[[1]]) {   # default: all 3 cohorts
   coh <- cohorts[[k]]
   t0 <- Sys.time()
   message(sprintf("  [%s] MAR: multiple imputation with mice (m = %d, maxit = %d)", coh$name, M_IMP, MAXIT_MICE))
@@ -35,8 +37,8 @@ for (k in names(cohorts)) {
 
   # Convergence diagnostics (mice trace plots: covariates and mRS at the last time point)
   dd <- dir_create(OUT_DIR, "90_diagnostics", coh$name)
-  vars <- intersect(c("ckd", "bmi", "prior_stroke", tail(coh$tp$col, 1)), names(imp$method)[imp$method != ""])
+  vars <- intersect(c("ckd", "bmi", "prior_stroke", "evt", tail(coh$tp$col, 1)), names(imp$method)[imp$method != ""])
   png(file.path(dd, "FigureD1_MICE_convergence_trace.png"), width = 2400, height = 2400, res = 250)
-  print(plot(imp, vars))
+  print(plot(imp, vars, layout = c(2, length(vars))))
   dev.off()
 }
