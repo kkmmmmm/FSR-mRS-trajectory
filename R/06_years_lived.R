@@ -6,7 +6,7 @@
 #           from discharge (year 0) to 15 years (0, 0.25, 0.5, 1, …, 15 years) are integrated by the trapezoidal rule.
 #           Group mean = area under the survival / independent-survival curve (restricted mean time). Years lived dependent = difference of the two.
 #   - Pooling: group mean and variance (variance of patient-level values / n) per imputed dataset, pooled by Rubin's rules (Barnard–Rubin degrees of freedom).
-#   - Standardization (direct method): stratum means averaged with fixed weights. Variance = Σ w² × stratum variance / stratum size (complete-data df = ∞).
+#   - Standardization (direct method): stratum means averaged with fixed weights. Variance = Σ w² × stratum variance / stratum size (complete-data df = patients minus strata).
 #       Sex comparison = age (4 groups) distribution of all G1; application to the recent case mix = age (4 groups) × sex (8 strata) distribution of G3.
 #   - Sensitivity analyses: delta-adjusted pattern-mixture model (δ = −1.0, −0.5, +0.5, +1.0), complete-case analysis, years by step function.
 #   - Expected survival of the general population (Ederer I method; computed per patient from sex-, age-, and calendar-year-specific death probabilities of the abridged life tables, then averaged) and
