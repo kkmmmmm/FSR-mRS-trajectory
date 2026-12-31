@@ -29,6 +29,7 @@ R/
   07_model_checks.R      Reproducibility and imputation-model checks
   08_threshold_check.R   Ordering of proportional-odds thresholds (*)
   09_paper_items.R       Tables and figures numbered as in the manuscript
+  11_submission_figures.R  Submission versions of the figures (600 dpi PNG, PDF)
   renv.lock              R package versions
 
   (*) Supplementary checks not reported in the manuscript; kept for transparency and peer review.

@@ -73,10 +73,11 @@ std_QU <- function(X, rows_s, w) {
   list(Q = Q, U = U)
 }
 std_years <- function(ym, rows_s, w, diff_rows_s = NULL) {
+  dfcom <- sum(lengths(c(rows_s, diff_rows_s))) - sum(w > 0) * (1 + !is.null(diff_rows_s))   # complete-data df = patients minus strata
   r <- lapply(VARS, function(v) {
     a <- std_QU(ym[[v]], rows_s, w)
     if (!is.null(diff_rows_s)) { b <- std_QU(ym[[v]], diff_rows_s, w); a <- list(Q = a$Q - b$Q, U = a$U + b$U) }
-    rubin_pool(a$Q, a$U)
+    rubin_pool(a$Q, a$U, dfcom)
   })
   data.frame(n = sum(lengths(rows_s)), t(setNames(unlist(r), paste(rep(VARS, each = 3), c("est", "lcl", "ucl"), sep = "_"))))
 }
