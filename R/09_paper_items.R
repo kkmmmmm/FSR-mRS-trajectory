@@ -557,7 +557,7 @@ txt_check <- tryCatch({
     `Statement in the manuscript` = c("Discharge mRS 0–2 (each of 0, 1, 2) at 15 years: died 46%–65%", "Same: alive requiring assistance 10%–12%",
                                       "Discharge mRS 3, proportion alive and independent: 39% at 3 months", "Discharge mRS 5, proportion alive and independent: 2% or less at every time point",
                                       "Mean survival time shorter than in the general population by 1.8 years (all patients), 0.7 years (mRS 0–2), and 3.3 years (mRS 3–5)",
-                                      "Proportion independent among survivors: 64–71% from 5 to 15 years", "Proportion alive and independent, all patients: 46% at 5 years → 24% at 15 years",
+                                      "Proportion independent among survivors: 64–70% from 5 to 15 years", "Proportion alive and independent, all patients: 46% at 5 years → 24% at 15 years",
                                       "δ = +1.0: proportion alive and independent at 15 years 20.0% vs 24.0% (4.0 percentage points lower)", "δ = +1.0: time lived independently 5.88 vs 6.15 years (0.3 years shorter)",
                                       "Discharge mRS 1, age 65–74 years: time lived independently 9.7 years",
                                       "Missing covariates: chronic kidney disease (9.2% in G1)", "Step function: alive 9.6, independent 6.3, requiring assistance 3.3 years", "Difference between the trapezoidal rule and the step function within 0.38 years",
