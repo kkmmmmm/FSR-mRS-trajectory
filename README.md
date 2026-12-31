@@ -26,7 +26,7 @@ R/
   02_data_prep.R         Data loading, exclusions, construction of the 3 cohorts
   03_imputation.R        Multiple imputation (MAR) and delta-adjusted pattern-mixture model (MNAR)
   04_estimates.R         Estimates at each time point; imputation-model diagnostics
-  05_prestroke.R         Proportions restricted to prestroke mRS 0-2 (*); years are in Table S8
+  05_prestroke.R         Proportions restricted to prestroke mRS 0-2 (*); years are in Table S5
   06_years_lived.R       Years alive / independent / dependent over 15 years; expected years
   07_model_checks.R      Reproducibility and imputation-model checks
   08_threshold_check.R   Ordering of proportional-odds thresholds (*)

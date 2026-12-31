@@ -91,17 +91,17 @@ DC3 <- DC[1:3]
 in_dc <- function(x, g) x$mrs_dc %in% DC[[g]]
 bind_groups <- function(lst) bind_rows(lapply(names(lst), function(nm) cbind(key = nm, lst[[nm]])))
 
-# ---- 1. By discharge mRS (Table 2 and Figure 2 of the paper), step function (Supplemental Methods S5), δ scenarios (Table S7) ---------------------------------------------
+# ---- 1. By discharge mRS (Table 2 and Figure 2 of the paper), step function (Supplemental Methods S5), δ scenarios (Table S8) ---------------------------------------------
 by_dc <- function(ym, groups = names(DC)) bind_rows(lapply(groups, function(g) cbind(group = g, pool_years(ym, which(in_dc(d, g))))))
 y_dc   <- by_dc(YM[["MAR"]])
 y_step <- by_dc(YM_step)
 y_scen <- bind_rows(lapply(names(SCEN), function(m) cbind(method = m, by_dc(YM[[m]]))))
 
-# ---- 2. By age group (4 groups) (Figure 3 and Table S5 of the paper) ------------------------------------------------------------
+# ---- 2. By age group (4 groups) (Figure 3 and Table S6 of the paper) ------------------------------------------------------------
 y_age <- bind_rows(lapply(names(DC), function(g) bind_rows(lapply(AGE_LABELS, function(a)
   cbind(group = g, age = a, pool_years(YM[["MAR"]], which(in_dc(d, g) & AGE == a)))))))
 
-# ---- 3. Sex: unadjusted, and values and male–female differences standardized to the age distribution of all G1 (Table S6 of the paper) ---------------------------------
+# ---- 3. Sex: unadjusted, and values and male–female differences standardized to the age distribution of all G1 (Table S7 of the paper) ---------------------------------
 w_age <- as.numeric(table(AGE)) / nrow(d)
 rows_age <- function(sel) lapply(AGE_LABELS, function(a) which(sel & AGE == a))
 y_sex <- bind_rows(lapply(names(DC3), function(g) {
@@ -145,13 +145,13 @@ sg16 <- c(sprintf("Discharge mRS 0-2, Age %s, %s", STRATA8$age, STRATA8$sex), sp
 recent <- rbind(recent, cbind(group = "All patients", strata = "Age × sex × discharge mRS 0-2/3-5 (16 strata)", rbind(recent_years(r16, w16), recent_prop(sg16, w16))))
 rownames(recent) <- NULL
 
-# ---- 5. By prestroke mRS (prestroke mRS 0–2 is Table S8 of the paper) ---------------------------------------------------------------
+# ---- 5. By prestroke mRS (prestroke mRS 0–2 is Table S5 of the paper) ---------------------------------------------------------------
 PRE <- ifelse(d$pre_mrs <= 2, "Prestroke mRS 0-2", "Prestroke mRS 3-5")
 y_pre <- bind_rows(lapply(unique(sort(PRE)), function(p) bind_rows(lapply(names(DC), function(g) {
   rows <- which(PRE == p & in_dc(d, g)); if (!length(rows)) return(NULL)
   cbind(prestroke = p, group = g, pool_years(YM[["MAR"]], rows)) }))))
 
-# ---- 6. Years in complete-case analysis (Table S7 of the paper): patients with mRS observed at all time points. 95% CI from the t distribution -------------------------
+# ---- 6. Years in complete-case analysis (Table S8 of the paper): patients with mRS observed at all time points. 95% CI from the t distribution -------------------------
 cc <- complete.cases(Yobs)
 ym_cc <- years_mat(list(Yobs[cc, , drop = FALSE]), d$mrs_dc[cc])
 y_cc <- bind_rows(lapply(names(DC), function(g) {
