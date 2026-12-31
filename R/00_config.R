@@ -62,6 +62,7 @@ VAR_MAP <- c(
   "rfdrk."                   = "drk",
   "rfckd."                   = "ckd",
   "bmi."                     = "bmi",
+  "在院日数"                 = "los",   # length of hospital stay, days (Table 1 only; not in the imputation models)
   "脳卒中既往"               = "prior_stroke",   # previous stroke (no missing values)
   "退院時mRankin"            = "mrs_dc",     # discharge modified Rankin Scale
   "mrs3mn"                   = "mrs_3m",

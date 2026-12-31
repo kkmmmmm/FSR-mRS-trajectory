@@ -6,6 +6,7 @@
 #   Main text: Table 1 (G1 baseline characteristics), Table 2 (years over 15 years by discharge mRS),
 #              Figure 1 (survival and independent survival over time), Figure 2 (how the 15 years were spent by discharge mRS),
 #              Figure 3 (how the 15 years were spent by age group)
+#              Figure 4 (years by discharge mRS and age group)
 #   Supplemental Material: Tables S2–S10, Figures S1–S5 (Table S1, the list of imputation-model predictors, is written directly in the Supplemental Material)
 #     Table S4 = mRS distribution and survival / independent survival (all time points), Table S5 = years by age group, Table S6 = by sex,
 #     Table S7 = by missing-data handling, Table S8 = characteristics of the 3 cohorts,
@@ -60,11 +61,11 @@ stopifnot(all(levels(d$toast) %in% names(TOAST_EN)))
 bg_col <- function(x) { ag <- age_group(x$age)
   c(big(nrow(x)), med(x$age), sapply(AGE_LABELS, function(a) npct(ag == a)), npct(x$male == 1), npct(x$pre_mrs >= 3), med(x$nihss), "",
     sapply(names(TOAST_EN), function(l) npct(x$toast == l)), "", npct(x$ht == 1), npct(x$dm == 1), npct(x$dl == 1), npct(x$af == 1),
-    npct(x$smk == 1), npct(x$drk == 1), npct(x$ckd == 1), npct(x$prior_stroke == 1), med(x$bmi, 1), npct(x$tpa == 1), npct(x$evt == 1)) }
+    npct(x$smk == 1), npct(x$drk == 1), npct(x$ckd == 1), npct(x$prior_stroke == 1), med(x$bmi, 1), npct(x$tpa == 1), npct(x$evt == 1), med(x$los)) }
 t1 <- data.frame(Characteristic = c("Patients, n", "Age, y", paste0("  ", AGE_EN), "Male sex", "Prestroke mRS 3–5", "NIHSS score on admission",
                                     "Stroke subtype (TOAST)", paste0("  ", TOAST_EN), "Vascular risk factors and history", "  Hypertension", "  Diabetes",
                                     "  Dyslipidemia", "  Atrial fibrillation", "  Smoking", "  Alcohol drinking", "  Chronic kidney disease",
-                                    "  Prior stroke", "Body mass index, kg/m²", "Intravenous thrombolysis", "Endovascular thrombectomy"),
+                                    "  Prior stroke", "Body mass index, kg/m²", "Intravenous thrombolysis", "Endovascular thrombectomy", "Length of hospital stay, days"),
                  `All patients` = bg_col(d), `Discharge mRS 0–2` = bg_col(d[d$mrs_dc <= 2, ]), `Discharge mRS 3–5` = bg_col(d[d$mrs_dc >= 3, ]), check.names = FALSE)
 t1_miss <- sapply(c(ckd = "ckd", prior_stroke = "prior_stroke", bmi = "bmi", tpa = "tpa", evt = "evt"), function(v) sum(is.na(d[[v]])))
 
@@ -295,6 +296,22 @@ ttl <- function(p, t) p + labs(tag = t)
 p4 <- (ttl(ya("All patients"), "A") / ttl(ya("Discharge mRS 0-2"), "B") / ttl(ya("Discharge mRS 3-5"), "C")) + patchwork::plot_layout(guides = "collect") & theme(legend.position = "top")
 save_fig(p4, fig("Figure3_years_by_age_group"), FIG_W, 5.6)
 
+# ---- Figure 4: heat map of years (95% CI) by discharge mRS 0-5 and age group (same values as Table S5; dagger: n < 30)
+hm <- function(v, ttl, lo, hi, tag) {
+  y <- yrs$by_age[yrs$by_age$group %in% G6, ]; k <- function(s) y[[paste0(v, "_", s)]]
+  h <- data.frame(dc = factor(sub("Discharge mRS ", "", y$group), levels = 5:0), age = factor(AGE_EN[y$age], levels = AGE_EN), est = k("est"),
+                  lab = paste0(f1(k("est")), ifelse(y$n < 30, " †", "")), ci = sprintf("(%s–%s)", f1(pmax(k("lcl"), 0)), f1(k("ucl"))))
+  h$white <- h$est > 0.6 * max(h$est)
+  ggplot(h, aes(age, dc, fill = est)) + geom_tile() +
+    geom_text(aes(label = lab, colour = white), fontface = "bold", size = 2.9, vjust = -0.2, family = FIG_FONT) +
+    geom_text(aes(label = ci, colour = white), size = 2.2, vjust = 1.5, family = FIG_FONT) +
+    scale_fill_gradient(low = lo, high = hi, guide = "none") + scale_colour_manual(values = c("FALSE" = "black", "TRUE" = "white"), guide = "none") +
+    scale_x_discrete(position = "top", expand = c(0, 0)) + scale_y_discrete(expand = c(0, 0)) + labs(x = ttl, y = "Discharge mRS", tag = tag) +
+    theme_mrs() + theme(axis.line = element_blank(), axis.ticks = element_blank())
+}
+save_fig(hm("indep", "Years lived independently (mRS 0–2)", "#f4f6fa", "#2f3e5c", "A") / hm("dep", "Years lived requiring assistance (mRS 3–5)", "#fce9dd", "#dc7031", "B"),
+         fig("Figure4_years_by_discharge_mRS_and_age_group"), FIG_W, 7.6)
+
 # ---- Figure 1 (former Figure 3): survival (A) and independent survival (B) over time for each discharge mRS group 0–5
 DM_COLS <- setNames(unname(MRS_COLS[as.character(0:5)]), G6); DM_SHAPES <- setNames(c(16, 15, 17, 25, 18, 3), G6)
 d3f <- e15 %>% filter(group %in% G6, outcome %in% c("Alive", "mRS 0-2")) %>% group_by(group) %>% mutate(lab = sprintf("%s (n = %s)", group, big(n[1]))) %>% ungroup()
@@ -401,10 +418,12 @@ fig_src <- tryCatch({
     arrange(match(dc, G6), match(age, AGE_LABELS), outcome, time)
   s5d <- el %>% arrange(G, match(group, G6), outcome, time)
   ya3 <- yrs$by_age %>% filter(group %in% c("All patients", "Discharge mRS 0-2", "Discharge mRS 3-5"))
+  ya4 <- yrs$by_age %>% filter(group %in% G6)
   S <- list(
     "Figure 1" = cbind(discharge_mRS = sub("Discharge mRS ", "", f1d$group), props(f1d)),
     "Figure 2" = cbind(group = c("All patients", paste("Discharge mRS", 0:5)), ytab_src(yd)),
     "Figure 3" = cbind(panel = c("All patients" = "A", "Discharge mRS 0-2" = "B", "Discharge mRS 3-5" = "C")[ya3$group], group = sub("-", "–", ya3$group), age_group = unname(AGE_EN[ya3$age]), ytab_src(ya3)),
+    "Figure 4" = cbind(discharge_mRS = sub("Discharge mRS ", "", ya4$group), age_group = unname(AGE_EN[ya4$age]), ytab_src(ya4)),
     "Figure S1" = flow_src,
     "Figure S2" = data.frame(group = ifelse(s2d$group == "All", "All patients", s2d$group), n = s2d$n, time_years = s2d$time, assessment = time_lab_en(s2d$time_lab),
                              mRS = sub("mRS ", "", s2d$outcome), percent = pc3(s2d$est)),
@@ -417,6 +436,7 @@ fig_src <- tryCatch({
     Contents = c("Figure 1: survival (A) and proportion alive and independent (mRS 0–2; B) at each assessment by discharge mRS in G1. The figure connects estimate_pct with lines.",
                  "Figure 2: mean years during the 15 years after onset by discharge mRS in G1 (time lived independently, time lived requiring assistance, time after death = 15 − survival time). The number to the right of each bar is the survival time.",
                  "Figure 3: the same values as Figure 2 by age group at onset (A: all patients, B: discharge mRS 0–2, C: discharge mRS 3–5). Values for each discharge mRS are in Table S5.",
+                 "Figure 4: mean years by discharge mRS (0–5) and age group in G1 (A: independent, B: requiring assistance; same values as Table S5).",
                  "Figure S1: number of patients in each box of the flowchart (onset year-month = first and last in that box).",
                  "Figure S2: distribution of mRS 0–6 (6 = death) at each assessment by discharge mRS in G1 (mean of 100 imputed datasets; each time point sums to 100%).",
                  "Figure S3: survival in G1 (multiple imputation, 95% CI), expected survival of the general population matched for sex, age, and calendar year (Ederer I method), and relative survival = survival / expected survival. The figure draws these values as step functions.",
@@ -427,7 +447,7 @@ fig_src <- tryCatch({
   fig_sheets <- S; fig_readme <- readme   # figure data (combined with the tables into one workbook under "Save" below)
   # Each CSV has the same name as the figure image + _data (e.g., Figure1_…png ↔ Figure1_…_data.csv) in the same folder, so the correspondence is clear from the number
   FIG_FILE <- c("Figure 1" = "Figure1_survival_and_independent_survival_by_discharge_mRS", "Figure 2" = "Figure2_years_by_discharge_mRS",
-                "Figure 3" = "Figure3_years_by_age_group", "Figure S1" = "FigureS1_flowchart", "Figure S2" = "FigureS2_mRS_distribution_by_discharge_mRS",
+                "Figure 3" = "Figure3_years_by_age_group", "Figure 4" = "Figure4_years_by_discharge_mRS_and_age_group", "Figure S1" = "FigureS1_flowchart", "Figure S2" = "FigureS2_mRS_distribution_by_discharge_mRS",
                 "Figure S3" = "FigureS3_survival_vs_general_population", "Figure S3 (table)" = "FigureS3_survival_vs_general_population_table",
                 "Figure S4" = "FigureS4_by_discharge_mRS_and_age_group", "Figure S5" = "FigureS5_three_cohorts_by_discharge_mRS")
   stopifnot(all(names(S) %in% names(FIG_FILE)))
@@ -592,6 +612,7 @@ writeLines(c("Index of manuscript figures/tables and output files (created by 09
              "Figure 1  Survival and independent survival over time  : Figure1_survival_and_independent_survival_by_discharge_mRS.png / .pdf",
              "Figure 2  15 years by discharge mRS                    : Figure2_years_by_discharge_mRS.png / .pdf",
              "Figure 3  15 years by age group                        : Figure3_years_by_age_group.png / .pdf",
+             "Figure 4  Years by discharge mRS and age group         : Figure4_years_by_discharge_mRS_and_age_group.png / .pdf",
              "Figure S1 Selection of analyzed patients               : FigureS1_flowchart.png / .pdf",
              "Figure S2 mRS distribution at each assessment          : FigureS2_mRS_distribution_by_discharge_mRS.png / .pdf",
              "Figure S3 Comparison with general-population expected survival : FigureS3_survival_vs_general_population.png / .pdf (relative survival and mean years alive over 15 years below)",

@@ -1,6 +1,6 @@
 #-----------------------------------------------------------------------------------
 #  08_threshold_check.R  —  Check whether the order of drawn thresholds ζ can reverse in the proportional odds model for mRS 0–5 in survivors
-#                           (basis for "adjacent thresholds differ by at least 1.8; probability of reversal < 10^-13" in Supplemental Methods 3)
+#                           (adjacent thresholds differ by at least 1.8; probability of reversal < 10^-13; not reported in the manuscript)
 #
 #  For each cohort and assessment time point, the two-stage model (fit_twopart) is fitted to observed mRS using the covariates of the
 #  first imputed dataset and the preceding mRS. The gap between adjacent thresholds ζ_{k+1} − ζ_k and the probability that the gap is negative

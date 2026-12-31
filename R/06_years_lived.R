@@ -116,7 +116,7 @@ y_sex <- bind_rows(lapply(names(DC3), function(g) {
 p_sex <- bind_rows(lapply(names(DC3), function(g) bind_rows(lapply(SEXL, function(s)
   cbind(group = g, sex = s, estimate_std(imps[["MAR"]], rows_age(in_dc(d, g) & SEX == s), w_age, coh$tp, times = H15)[, c("outcome", "est", "lcl", "ucl")])))))
 
-# ---- 4. Application to the recent (G3) case mix (Table S9 of the paper): 8 strata of age (4 groups) × sex, weighted within each group by the distribution of the same group in G3 ----
+# ---- 4. Application to the recent (G3) case mix (Table S10 of the paper): 8 strata of age (4 groups) × sex, weighted within each group by the distribution of the same group in G3 ----
 #   Range = minimum to maximum of the point estimates of the main analysis and each scenario δ = −1.0 to +1.0
 STRATA8 <- expand.grid(sex = c("men", "women"), age = AGE_LABELS, stringsAsFactors = FALSE)        # same order as the group names in est_all
 rows8 <- function(x, sel, ag, sx) lapply(seq_len(nrow(STRATA8)), function(i) which(sel & ag == STRATA8$age[i] & sx == ifelse(STRATA8$sex[i] == "men", "Men", "Women")))

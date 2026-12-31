@@ -27,7 +27,7 @@ load_data <- function(path = DATA_PATH, sheet = DATA_SHEET) {
   d$onset <- as.Date(d$onset)
   # Prior stroke: values such as "unknown" are treated as missing (no missing values in the current data)
   d$prior_stroke <- suppressWarnings(as.numeric(ifelse(d$prior_stroke %in% c("0", "1", 0, 1), d$prior_stroke, NA)))
-  num <- c("age", "male", "pre_mrs", "nihss", "ht", "dm", "dl", "af", "smk", "drk", "ckd", "bmi", "mrs_dc", TP_ALL$col)
+  num <- c("age", "male", "pre_mrs", "nihss", "ht", "dm", "dl", "af", "smk", "drk", "ckd", "bmi", "los", "mrs_dc", TP_ALL$col)
   d[num] <- lapply(d[num], function(x) suppressWarnings(as.numeric(x)))
   d$toast <- factor(d$toast)
   for (v in names(TREATMENTS)) d[[v]] <- ifelse(d[[v]] %in% "有", 1, ifelse(d[[v]] %in% "無", 0, NA))   # yes/no -> 1/0 (blank = missing); "有" = yes, "無" = no in the source data
@@ -61,7 +61,7 @@ make_cohort <- function(d, H, horizons = HORIZONS) {
   lower <- if (length(longer)) cutoff_date(min(longer)) else NA      # onset after this date (NA = no lower bound)
   tp <- TP_ALL[TP_ALL$year <= H, ]
   keep <- d$onset <= cutoff & (is.na(lower) | d$onset > lower)
-  sub <- d[keep, c("onset", COVARIATES, names(TREATMENTS), tp$col)]
+  sub <- d[keep, c("onset", COVARIATES, names(TREATMENTS), "los", tp$col)]
   rownames(sub) <- NULL
   list(H = H, cutoff = cutoff, lower = lower, tp = tp, data = sub,
        name = sprintf("%d-year cohort", H), key = sprintf("%02dy", H))
@@ -211,7 +211,7 @@ twopart_draw <- function(Z, y, fit_rows, todo, delta_d = 0, delta_m = 0, no_deat
 
 # Imputation method for mice (called via mice(method = "twopart"))
 #   prev: column name of the preceding mRS (passed via blots); no_death: logical vector of length n
-#   x contains the covariates of Eq. (3') and mRS at all preceding time points (specified in predictorMatrix)
+#   x contains the covariates of the covariate component in Supplemental Methods S11(a) and mRS at all preceding time points (specified in predictorMatrix)
 mice.impute.twopart <- function(y, ry, x, wy = NULL, prev, no_death = NULL, ...) {
   if (is.null(wy)) wy <- !ry
   p1 <- x[, prev]
@@ -264,7 +264,7 @@ mice_setup <- function(coh) {
   pred <- matrix(0, ncol(dat), ncol(dat), dimnames = list(names(dat), names(dat)))
   for (v in c("ckd", "bmi", "prior_stroke")) pred[v, setdiff(c(COVARIATES, tp), v)] <- 1   # covariates: all covariates and mRS at all time points
   xcov <- c("agec", "agec2", "male", "pre_mrs", "lnihss", "toast", "ht", "dm", "dl", "af", "smk", "drk",
-            "ckd", "bmic", "prior_stroke", "mrs_dc")                                          # terms of Eq. (3')
+            "ckd", "bmic", "prior_stroke", "mrs_dc")                                          # terms of the covariate component in Supplemental Methods S11(a)
   la <- last_alive_index(as.matrix(coh$data[, tp]))
   blots <- list()
   for (j in seq_along(tp)) {
